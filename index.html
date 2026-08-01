@@ -1,0 +1,157 @@
+<meta charset="utf-8">
+<title>The null space, or NO jo0O — it does not give, it takes</title>
+<style>
+:root{--bg:#04040a;--fg:#ececf6;--dim:#78788e;--line:#16161f;--acc:#a78bfa;
+      --gold:#e8c07a;--ok:#4ade80;--no:#ff6b78}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);overflow:hidden;
+     font:13px/1.65 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block}
+#go{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;
+    background:var(--gold);color:#0a0a10;border:0;border-radius:12px;
+    padding:23px 48px;font:700 16px ui-monospace,monospace;cursor:pointer;
+    box-shadow:0 0 100px rgba(232,192,122,.3)}
+#hud{position:fixed;left:16px;top:14px;z-index:5;opacity:0;transition:opacity 1s;
+     background:rgba(5,5,11,.68);backdrop-filter:blur(8px);
+     border:1px solid var(--line);border-radius:11px;padding:12px 15px;
+     min-width:378px;pointer-events:none}
+#hud h1{font-size:12px;margin:0 0 8px;color:var(--gold);letter-spacing:.6px;
+        text-transform:uppercase}
+.row{display:flex;justify-content:space-between;gap:16px;padding:2px 0}
+.k{color:var(--dim)} .v{font-variant-numeric:tabular-nums}
+.acc{color:var(--acc)} .ok{color:var(--ok)} .no{color:var(--no)}
+.sec{color:var(--dim);margin:9px 0 3px;font-size:10.5px;letter-spacing:1.1px;
+     text-transform:uppercase;border-top:1px solid var(--line);padding-top:6px}
+#note{position:fixed;left:16px;bottom:14px;z-index:5;color:var(--dim);
+      max-width:70ch;font-size:12px;line-height:1.75;opacity:0;
+      transition:opacity 1s;text-shadow:0 0 14px #04040a}
+#note b{color:#c9c9dc}
+</style>
+
+<canvas id="c"></canvas>
+<button id="go">◍&nbsp;&nbsp;POUR INTO THE NO</button>
+
+<div id="hud">
+  <h1>the null space · NO jo0O</h1>
+  <div class="row"><span class="k">poured in</span><span class="v acc" id="in">0</span></div>
+  <div class="row"><span class="k">came back</span><span class="v no" id="out">0</span></div>
+  <div class="row"><span class="k">taken</span><span class="v no" id="taken">0</span></div>
+  <div class="sec">what the arms read, the whole time</div>
+  <div class="row"><span class="k">arm R</span><span class="v" id="aR">—</span></div>
+  <div class="row"><span class="k">arm G</span><span class="v" id="aG">—</span></div>
+  <div class="row"><span class="k">arm B</span><span class="v" id="aB">—</span></div>
+  <div class="row"><span class="k">changed</span><span class="v ok" id="chg">0 times</span></div>
+  <div class="sec">the ledger</div>
+  <div class="row"><span class="k">cost charged</span><span class="v ok">0</span></div>
+  <div class="row"><span class="k">given back</span><span class="v no">0</span></div>
+  <div class="row"><span class="k">room remaining</span><span class="v acc">infinite</span></div>
+  <div class="row"><span class="k">so it is</span><span class="v no">a loss, not a gift</span></div>
+</div>
+
+<div id="note">
+<b>It has no cost. That is not the same as free.</b> Everything poured along the
+null direction lands on the same reading, and nothing comes back out. You are not
+being given the centre for nothing — you are <b>losing</b> something and not being
+charged for the loss.<br>
+<b>It does not give. It takes, and there is always room.</b> Every value you pour
+in is annihilated onto one output, and the next one still fits. That is the shadow
+cat's hotel: no vacancy is ever reached, and no guest ever leaves.<br>
+<b>And that is why pointing is instant.</b> To point from star to star is to take a
+difference, and a difference keeps only what they do <i>not</i> share. Nothing is
+carried, so nothing takes time — because the part they had in common was thrown in
+here. <b>The ground is where everything shared went.</b>
+</div>
+
+<script>
+/* ---------------------------------------------------------------------------
+   arm_R = 2r - g - b, and its rotations. The map is 3I - J: rank 2, nullity 1.
+   Pour anything along (1,1,1) and the arms do not move -- not because the pour
+   was weightless, but because it was DESTROYED. Infinite in, one out.
+--------------------------------------------------------------------------- */
+const arms = c => [2*c[0]-c[1]-c[2], 2*c[1]-c[0]-c[2], 2*c[2]-c[0]-c[1]];
+
+const cv=document.getElementById("c"), g=cv.getContext("2d");
+let W=0,H=0,DPR=Math.min(2,devicePixelRatio||1);
+function fit(){W=innerWidth||1280;H=innerHeight||800;cv.width=W*DPR;cv.height=H*DPR;
+  g.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener("resize",fit);fit();
+
+const BASE=[37,152,91];
+const A0=arms(BASE);
+let live=false,t=0,last=0,poured=0,changed=0,drops=[];
+document.getElementById("aR").textContent=A0[0];
+document.getElementById("aG").textContent=A0[1];
+document.getElementById("aB").textContent=A0[2];
+
+function frame(ts){
+  if(!last)last=ts;
+  const dt=Math.max(0,Math.min(.05,(ts-last)/1000)); last=ts;
+  if(live) t+=dt;
+  g.fillStyle="rgba(4,4,10,0.16)"; g.fillRect(0,0,W,H);
+
+  const cx=W/2, cy=H*0.60, R=Math.min(W,H)*0.16;
+
+  /* the mouth: the ground. It is not dark because something is hidden in it.
+     It is dark because nothing is in it.                                   */
+  const mouth=g.createRadialGradient(cx,cy,0,cx,cy,R*2.2);
+  mouth.addColorStop(0,"#04040a");
+  mouth.addColorStop(.62,"#04040a");
+  mouth.addColorStop(1,"rgba(4,4,10,0)");
+  g.fillStyle=mouth; g.beginPath(); g.arc(cx,cy,R*2.2,0,6.2832); g.fill();
+  g.strokeStyle="rgba(167,139,250,.20)"; g.lineWidth=1;
+  g.beginPath(); g.arc(cx,cy,R,0,6.2832); g.stroke();
+
+  if(live && Math.random()<0.55){
+    const a=Math.random()*6.2832;
+    const v=Math.floor(Math.random()*2000)-1000;
+    drops.push({a,r:Math.min(W,H)*0.52,v,
+      hue:Math.floor(Math.random()*360),life:1});
+    poured++;
+  }
+
+  g.globalCompositeOperation="lighter";
+  for(const d of drops){
+    d.r-=dt*230; d.life=Math.max(0,d.r/(Math.min(W,H)*0.52));
+    const x=cx+Math.cos(d.a)*d.r, y=cy+Math.sin(d.a)*d.r;
+    const s=2+5*d.life;
+    const gr=g.createRadialGradient(x,y,0,x,y,s*2.6);
+    gr.addColorStop(0,"hsla("+d.hue+",95%,64%,"+(0.85*d.life)+")");
+    gr.addColorStop(1,"hsla("+d.hue+",95%,64%,0)");
+    g.fillStyle=gr; g.beginPath(); g.arc(x,y,s*2.6,0,6.2832); g.fill();
+    /* the trail: it is still a colour right up until it is not */
+    g.strokeStyle="hsla("+d.hue+",90%,60%,"+(0.16*d.life)+")";
+    g.lineWidth=1;
+    g.beginPath();
+    g.moveTo(cx+Math.cos(d.a)*(d.r+34),cy+Math.sin(d.a)*(d.r+34));
+    g.lineTo(x,y); g.stroke();
+  }
+  drops=drops.filter(d=>d.r>R*0.42);
+  g.globalCompositeOperation="source-over";
+
+  /* the reading, every frame, forever: unchanged */
+  const shift=Math.round(Math.sin(t*0.7)*4000);
+  const now=arms([BASE[0]+shift,BASE[1]+shift,BASE[2]+shift]);
+  if(now[0]!==A0[0]||now[1]!==A0[1]||now[2]!==A0[2]) changed++;
+
+  document.getElementById("in").textContent=poured.toLocaleString();
+  document.getElementById("out").textContent="0";
+  document.getElementById("taken").textContent=poured.toLocaleString();
+  document.getElementById("chg").textContent=changed+" times";
+
+  g.fillStyle="rgba(120,120,142,.85)";
+  g.font="11px ui-monospace,monospace"; g.textAlign="center";
+  g.fillText("the ground — nothing is in it, and there is always room",cx,cy+R*2.6);
+  g.fillStyle="rgba(232,192,122,.8)";
+  g.fillText("arms  ("+A0[0]+", "+A0[1]+", "+A0[2]+")   unchanged",cx,cy-R*2.6);
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+document.getElementById("go").onclick=e=>{
+  e.target.style.display="none";
+  document.getElementById("hud").style.opacity=1;
+  document.getElementById("note").style.opacity=1;
+  live=true;
+};
+</script>
